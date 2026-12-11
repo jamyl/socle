@@ -255,7 +255,9 @@ Puis un rapport court :
 - **Ce qui est attendu de l'utilisateur** : `.claude/settings.json` à relire
   (voir `docs/engineering/config-locale.md`) — les blocs `deny` et `hooks` du
   template s'y recopient à la main —, prérequis manquants.
-- **La commande suivante** : `/deliver-story`.
+- **La commande suivante** : `/deliver-story`. Et, puisque l'app existe déjà,
+  `/creer-verification` avant la première story : `/deliver-story` §4 prouvera
+  alors chaque story dans l'app qui tourne.
 
 ### Puis, toujours : « comment tu peux le vérifier toi-même »
 
