@@ -1,10 +1,22 @@
 export const meta = {
   name: 'review-story',
   description: 'Revue pré-commit en fan-out lecture seule sur le diff d\'une story (qualité, vulns, invariants métier)',
-  whenToUse: 'Étape revue de /deliver-story, après tests verts et avant /security-review. args = {diffPath, branch, story, epic, ui?}',
+  whenToUse: 'Étape revue de /deliver-story, après tests verts et avant /security-review. args = {diffPath, branch, story, epic, ui?, prouver?}',
   phases: [
     { title: 'Revue', detail: 'reviewer + spec + security-scanner + domain-expert (+ ui-reviewer si ui) en parallèle sur le même diff' },
+    { title: 'Preuve', detail: 'si prouver : finding-verifier exécute chaque high, un par un, pour le prouver ou le réfuter', model: 'claude-opus-5-5' },
   ],
+}
+
+const PREUVE = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string', enum: ['prouve', 'refute', 'non_concluant'] },
+    commande: { type: 'string', description: 'la commande exacte exécutée, vide si rien n\'a pu tourner' },
+    sortie: { type: 'string', description: 'ce qu\'elle a imprimé, extrait utile tel quel' },
+    attendu: { type: 'string', description: 'ce que la règle violée exigeait qu\'elle imprime' },
+  },
+  required: ['verdict', 'commande', 'sortie', 'attendu'],
 }
 
 const FINDINGS = {
@@ -137,6 +149,34 @@ if (muets.length) log(`⚠️ nœud(s) sans rapport, couverture incomplète : ${
 
 log(`${findings.length} finding(s) après dédup — ${rapports.filter(Boolean).length}/${NOEUDS.length} nœuds ont répondu`)
 
+// Preuve par exécution, idée reprise de /interrogate (pstack) : un `high` lu
+// dans un diff est une affirmation tant que rien ne l'a fait tourner.
+// Opt-in : sans `prouver`, la revue reste en lecture seule de bout en bout —
+// c'est le mode à garder sur un diff écrit par un tiers, car le vérificateur a
+// un shell. Un à la fois : ils partagent `.socle/preuves/` et la suite de tests.
+// Échec fermé : un vérificateur mort ou non concluant laisse le `high` bloquant.
+// Seule une réfutation EXÉCUTÉE le rétrograde, en `medium` et non en silence :
+// il reste à corriger au tour 1, se lit dans la PR avec sa commande, et sa
+// case de la grille passe à DOUTE — donc HUMAIN : réfuté n'est pas innocenté.
+if (args?.prouver) {
+  phase('Preuve')
+  for (const f of findings.filter((x) => x.severity === 'high')) {
+    const v = await agent(
+      `Finding à prouver ou à réfuter, sur la branche ${branch} (diff : ${diffPath}) :\n` +
+      `- fichier : ${f.file}:${f.line}\n- règle violée : ${f.invariant}\n- détail : ${f.detail}`,
+      { label: `preuve:${f.file}:${f.line}`, agentType: 'finding-verifier', phase: 'Preuve', schema: PREUVE },
+    )
+    f.preuve = v ?? { verdict: 'non_concluant', commande: '', sortie: 'vérificateur sans rapport', attendu: '' }
+    if (f.preuve.verdict === 'refute') {
+      f.severity = 'medium'
+      f.reclasse = 'high → medium : réfuté par exécution, voir preuve'
+    }
+  }
+  const compte = (s) => findings.filter((x) => x.preuve?.verdict === s).length
+  log(`preuves : ${compte('prouve')} prouvé(s), ${compte('refute')} réfuté(s), ${compte('non_concluant')} non concluant(s)`)
+  findings.sort((a, b) => rang[a.severity] - rang[b.severity])
+}
+
 // Le verdict du gate, calculé en code : zéro `high`, aucun nœud muet.
 const approuve = muets.length === 0 && !findings.some((f) => f.severity === 'high')
 log(approuve ? '✅ tour approuvé' : '⛔ tour refusé : corrige, puis relance la revue sur le nouveau diff')
@@ -155,7 +195,10 @@ const cases = [
   { nom: 'invariants hors grille', noeud: 'domain-expert', fs: duDomaine.filter((f) => !invariants.includes(f.invariant)) },
   { nom: 'tests', noeud: 'spec', fs: findings.filter((f) => f.noeud === 'spec') },
   { nom: 'secrets', noeud: 'security-scanner', fs: findings.filter((f) => f.noeud === 'security-scanner') },
-].filter((c) => c.nom !== 'invariants hors grille' || c.fs.length)
+  // Un `high` réfuté, de n'importe quel nœud, garde sa case : réfuté n'est pas
+  // innocenté, le merge revient au propriétaire.
+  { nom: 'high réfutés', noeud: 'finding-verifier', fs: findings.filter((f) => f.reclasse) },
+].filter((c) => !['invariants hors grille', 'high réfutés'].includes(c.nom) || c.fs.length)
   // Un nœud muet n'a rien dit : sa case n'est pas OK, elle est inconnue.
   .map((c) => ({ ...c, statut: muets.includes(c.noeud) ? 'DOUTE' : statut(c.fs) }))
 const grille = cases.map((c) => `${c.nom}: ${c.statut} — ${muets.includes(c.noeud) ? `nœud ${c.noeud} muet` : c.fs[0] ? `${c.fs[0].file}:${c.fs[0].line} ${c.fs[0].detail}` : 'rien à signaler'}`)

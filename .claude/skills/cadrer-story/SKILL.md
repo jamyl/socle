@@ -38,7 +38,8 @@ Convertir des critères historiques coûte cher et ne prouve rien de plus.
 
 Un requis brut, sous n'importe quelle forme : une phrase de l'utilisateur, une
 ligne de `DECISIONS.md`, une contrainte reçue d'un tiers, un finding d'audit ou
-de `/security-review`. Et un epic cible. Si l'epic n'est pas évident, choisis-le
+de `/security-review`, un défaut signalé (gabarit `défaut` au §3). Et un epic
+cible. Si l'epic n'est pas évident, choisis-le
 et dis pourquoi en une phrase.
 
 Si l'epic n'existe pas encore, crée le fichier `docs/backlog/E0X-<slug>.md` et
@@ -137,6 +138,21 @@ Critères d'acceptation :
 `Référence visuelle` ne s'écrit que si le requis fournit une maquette, une
 capture ou une URL d'exemple : elle déclenche la boucle visuelle de
 `/deliver-story` §4. Sans référence, la ligne disparaît — n'en invente pas.
+
+**Un défaut signalé** — un comportement qui existe et qui est faux — donne **une
+seule story**, pas deux à cinq, avec deux lignes de plus sous l'en-tête :
+
+```markdown
+**Type** : défaut
+**Constat** : observé « le total affiche 0 € » ; attendu « 42 € » ;
+pour reproduire : panier avec 2 articles à 21 €, puis « Valider ».
+```
+
+Le premier critère est le scénario qui **rejoue le constat** : `/deliver-story`
+le fait rougir sur le code non modifié avant d'écrire le correctif. Le second
+couvre le cas voisin que le correctif ne doit pas casser. Un constat sans étapes
+pour reproduire n'est pas cadré : trouve-les dans le requis, sinon la story naît
+`bloqué (étapes de reproduction manquantes)`.
 
 Règles d'écriture des critères — *BDD, Given/When/Then ; Specification by Example
 (Adzic)* :

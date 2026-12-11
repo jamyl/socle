@@ -306,6 +306,34 @@ test('aucune impasse : la rétro ne fabrique pas de décision', () => {
   assert.doesNotMatch(out, /LEARNINGS\.md/)
 })
 
+test('la rétro signale une leçon revenue que rien ne tient, et elle seule', () => {
+  const dir = depot()
+  fs.mkdirSync(path.join(dir, 'docs/backlog'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'docs/backlog/LEARNINGS.md'), [
+    '`- [YYYY-MM-DD] <leçon> — source : <a, b> — tenu par : rien`',
+    '- [2026-01-02] ne pas lire le cache après écriture — source : retro US-101, revue PR #4 — tenu par : rien',
+    '- [2026-01-03] toujours ANALYZE après chargement — source : retro US-102, retro US-105',
+    '- [2026-01-04] jamais de push sur main — source : retro US-103, recette — tenu par : hook guard-bash',
+    '- [2026-01-05] pas de sleep dans un test — source : retro US-104 — tenu par : rien',
+    '- ~~[2026-01-06] ne pas toucher au module X — source : retro US-106, recette~~ — périmée le 2026-02-01 : X est retiré',
+  ].join('\n'))
+  lancer(dir, ['attempt', 'US-120', '--hypothesis', 'H1'])
+  const { out } = lancer(dir, ['retro', 'US-120'])
+  assert.match(out, /Leçons revenues que rien ne tient/)
+  assert.match(out, /ne pas lire le cache/)            // deux sources, tenu par : rien
+  assert.match(out, /toujours ANALYZE/)                // deux sources, ancien format sans « tenu par »
+  assert.doesNotMatch(out, /jamais de push/)           // revenue, mais tenue par un hook
+  assert.doesNotMatch(out, /pas de sleep/)             // une seule source
+  assert.doesNotMatch(out, /<leçon>/)                  // la ligne de gabarit n'est pas une leçon
+  assert.doesNotMatch(out, /module X/)                 // rayée : périmée, plus une règle
+})
+
+test('sans leçon revenue, la rétro n\'en parle pas', () => {
+  const dir = depot()
+  lancer(dir, ['attempt', 'US-121', '--hypothesis', 'H1'])
+  assert.doesNotMatch(lancer(dir, ['retro', 'US-121']).out, /Leçons revenues/)
+})
+
 test('aucun essai vert : le ratio le dit au lieu de diviser par zéro', () => {
   const dir = depot()
   lancer(dir, ['attempt', 'US-109', '--hypothesis', 'H1', '--test-cmd', 'exit 1'])

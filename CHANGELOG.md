@@ -9,6 +9,28 @@ le supprime, comme `GETTING-STARTED.md` et la CI du template.
 ## [Non publié]
 
 ### Ajouté
+- **Quatre idées de pstack** (Lauren Tan, plugin Cursor, MIT), réécrites pour
+  la méthode — le plugin n'est pas installé.
+  - **Chaque `high` de la revue est exécuté** avant de bloquer (`/interrogate`) :
+    `review-story` gagne `prouver`, que `/deliver-story` passe sur son propre
+    diff, et l'agent `finding-verifier` (`claude-opus-5-5`, un shell, aucun outil web)
+    prouve ou réfute par une reproduction. Échec fermé : mort ou non concluant,
+    le `high` bloque ; seule une réfutation exécutée le rétrograde en `medium`,
+    citée dans la PR, et la grille gagne une case `high réfutés` : le verdict
+    de merge devient `HUMAIN`, quel que soit le nœud. Le prompt du vérificateur
+    rejoint ceux des relecteurs dans `coeur.conf`. Le gate du tour et la grille
+    sont couverts par `review-story.test.mjs`.
+  - **Une leçon qui revient devient un garde** (`/correct`) : `LEARNINGS.md`
+    gagne `tenu par :`, et `eval-run.mjs retro` signale à chaque clôture une
+    leçon à deux sources que rien ne tient.
+  - **La story `défaut`** (playbook *bug fix*) : `/cadrer-story` écrit le constat
+    et les étapes, `/deliver-story` le reproduit et le voit rouge avant toute
+    ligne de correctif.
+  - **`/creer-verification`** (`create-verification-skill`) génère
+    `verifier-app` — lancer, diagnostiquer, piloter, prouver, nettoyer — et le
+    prouve une fois ; `/deliver-story` §4 s'en sert dès qu'il existe.
+- **`docs/engineering/methode.md`** : quoi taper dans quelle situation, ce qui se
+  passe sans toi, comment lire la revue et la PR.
 - **Une classe pour chaque pièce** de `fiabilite-des-agents.md` : **refuse**,
   **refuse la forme écrite**, **détecte** ou **conseille**, avec le vocabulaire
   de CYPRESS. Une pièce qui tient différemment en mode organisation et en mode

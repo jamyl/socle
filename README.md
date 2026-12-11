@@ -247,6 +247,11 @@ Pour enchaîner plusieurs stories sans retaper, lance
 `/loop 10m /deliver-story E01`. La boucle s'arrête d'elle-même quand aucune
 story du périmètre n'est plus actionnable.
 
+Quoi taper pour un bug, pour relire un diff que tu n'as pas écrit, ou pour
+prouver une story dans l'app qui tourne : le guide
+[`docs/engineering/methode.md`](docs/engineering/methode.md), qui suit dans ton
+projet.
+
 Écrire une story et la livrer sont deux commandes séparées exprès. Une story mal
 cadrée découverte pendant la livraison coûte une branche déjà ouverte et un plan
 déjà écrit. Découverte pendant le cadrage, elle coûte une relecture.
@@ -319,6 +324,14 @@ La revue est un **gate à deux tours**, idée reprise de Shopify Helix : chaque
 remarque grave se corrige, puis les quatre relecteurs relisent le correctif. La
 PR ne s'ouvre qu'une fois le tour propre. Une remarque grave qui survit au
 deuxième tour arrête le cycle et revient vers toi.
+
+Avant de bloquer, chaque remarque grave est **exécutée**, idée reprise de
+`/interrogate` (pstack) : un quatrième agent, `finding-verifier`, sur un autre
+modèle, écrit une reproduction et la lance. Prouvée, elle devient le test du
+correctif. Réfutée par une commande, la remarque descend d'un cran, et la
+commande est citée dans la PR. Sans verdict, elle reste bloquante. Cet agent a
+un shell : il n'est appelé que sur le diff de ta propre story, jamais sur celui
+d'un tiers.
 
 **L'antériorité avant l'architecture.** Le module `dejavu` cherche dans la
 recherche publiée la partie dure de ta conception, avant que tu la rebâtisses. Il
@@ -763,6 +776,11 @@ docs/backlog/DECISIONS.md      one line per call made without asking you
 To chain several stories without retyping, run `/loop 10m /deliver-story E01`.
 The loop stops on its own when no story in scope is still actionable.
 
+What to type for a bug, for reviewing a diff you didn't write, or for proving a
+story in the running app: the guide
+[`docs/engineering/methode.md`](docs/engineering/methode.md) (in French), which
+ships with your project.
+
 Writing a story and delivering it are separate commands on purpose. A badly
 framed story discovered during delivery costs a branch that's already open and a
 plan that's already written. Discovered during framing, it costs a re-read.
@@ -833,6 +851,13 @@ The review is a **two-round gate**, an idea taken from Shopify Helix: every
 serious finding gets fixed, then the four readers read the fix. The PR opens
 only after a clean round. A serious finding that survives the second round stops
 the cycle and comes back to you.
+
+Before it blocks, every serious finding is **executed**, an idea taken from
+pstack's `/interrogate`: a fourth agent, `finding-verifier`, on a different
+model, writes a reproduction and runs it. Proven, it becomes the fix's test.
+Refuted by a command, the finding drops one level, and the command is quoted in
+the PR. With no verdict, it keeps blocking. This agent has a shell: it only runs
+on your own story's diff, never on a third party's.
 
 **Prior art before architecture.** The `dejavu` module searches published
 research for the hard part of your design before you rebuild it. It reads one

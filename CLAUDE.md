@@ -18,6 +18,7 @@
 | Quel modèle tourne où, et ce qu'un cycle coûte | `docs/engineering/models.md` |
 | Ce qu'on fait quand un test reste rouge | `.claude/rules/exploration-policy.md` |
 | Qui fait, qui vérifie, qui merge — et ce que l'agent ne peut pas contourner | `docs/engineering/fiabilite-des-agents.md` |
+| Quel outil pour quelle situation | `docs/engineering/methode.md` |
 
 ## Environnement
 
@@ -42,7 +43,9 @@
 
 | Outil | Nature | Quand |
 |---|---|---|
-| `/cadrer-story` | skill projet, manuel | Transforme un requis brut en stories `à faire` au gabarit. Tout le backlog au-delà de E01 passe par lui. Ne code pas |
+| `/cadrer-story` | skill projet, manuel | Transforme un requis brut en stories `à faire` au gabarit. Tout le backlog au-delà de E01 passe par lui. Un défaut signalé y devient une story `défaut`. Ne code pas |
+| `/creer-verification` | skill projet, manuel | Dès que l'app démarre en local : génère `verifier-app` et le prouve une fois. Ne touche pas au code produit |
+| `verifier-app` | skill projet — **généré** par `/creer-verification`, absent avant | Lancer l'app, la piloter comme un utilisateur, capturer la preuve. `/deliver-story` §4 s'en sert dès qu'il existe |
 | `/security-review` | skill **builtin**, manuel | **Obligatoire** avant de clôturer toute story touchant le domaine critique ci-dessus, ou une migration de données |
 | `/dejavu` | skill — module `dejavu` **ou** installation globale du poste, manuel | **Avant toute décision d'architecture structurante** — cohérence, concurrence, cache, protocole, intégrité cryptographique, scale-out. Pas pour du CRUD. Consigner la conclusion dans `docs/engineering/prior-art.md` **avec ses identifiants**. Requiert `python3` et `DEJAVU_CONTACT` |
 | `context7` | MCP — fourni par le module `stack-laravel`, absent sans lui | Doc **à jour** d'une lib plutôt que de deviner une API |
@@ -52,7 +55,7 @@
 | `/design-taste-frontend`, `/redesign-existing-projects` | skills vendorisés — module `frontend-web`, **manuels** | Direction affirmée, ou refonte d'un écran existant. **Conseil** ; ~22 000 tokens pour le premier |
 | gates UI (`e2e/`) | scripts — fournis par le module `frontend-web`, absents sans lui | `cd e2e && npm run gates` : tokens, styles, accessibilité, captures. `npm run perf` : Lighthouse. Voir `docs/engineering/frontend.md` |
 | `domain-expert` | agent projet | Toute question métier avant de modéliser un flux critique |
-| `.claude/agents/*` | sous-agents : les relecteurs en `model: claude-sonnet-5-5` (ID complet), les agents de stack en `model: sonnet`. Les **trois du socle** sont en lecture seule ; les agents de stack — d'un module ou générés à l'amorçage — **écrivent**. Vérifier leur `tools:` | Ils **ne connaissent pas** le backlog, le journal, ni les règles ci-dessus : leur travail passe par les mêmes tests et la même revue que le tien |
+| `.claude/agents/*` | sous-agents : les relecteurs en `model: claude-sonnet-5-5` et `finding-verifier` en `model: claude-opus-5-5` (ID complets), les agents de stack en `model: sonnet`. Les **trois relecteurs du socle** sont en lecture seule ; `finding-verifier` a un shell pour prouver un `high` ; les agents de stack — d'un module ou générés à l'amorçage — **écrivent**. Vérifier leur `tools:` | Ils **ne connaissent pas** le backlog, le journal, ni les règles ci-dessus : leur travail passe par les mêmes tests et la même revue que le tien |
 
 > À AJUSTER au bootstrap : retire de ce tableau tout ce que le projet n'a pas
 > réellement installé, ajoute ce qu'il a en plus.
@@ -88,6 +91,12 @@ La revue en fan-out est un **gate à deux tours** : quatre nœuds en lecture seu
 lisent le même diff sans se lire entre eux, chaque `high`/`medium` se corrige,
 puis le correctif est relu. La PR s'ouvre sur zéro `high` ; un `high` qui survit
 au deuxième tour arrête le cycle. Elle ne remplace ni les tests, ni
-`/security-review`.
+`/security-review`. Dans `/deliver-story`, chaque `high` est d'abord **exécuté**
+par `finding-verifier` : seul un `high` qu'une commande réfute cesse de bloquer
+le tour — et le verdict devient `HUMAIN`, la PR attend le propriétaire.
+
+Une leçon de `docs/backlog/LEARNINGS.md` qui revient alors que rien ne la tient
+devient un **garde** — architecture, type, lint, hook ou test —, pas une ligne
+de plus.
 
 **Ne jamais rapporter un test qui n'a pas été réellement exécuté.**

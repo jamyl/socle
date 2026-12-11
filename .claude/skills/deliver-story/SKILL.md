@@ -100,6 +100,27 @@ suppose aucun contexte d'une itération précédente hors de ces fichiers.
   lit alors sans interprétation.
 - Coche `[x]` chaque critère couvert dans le fichier d'epic, au fur et à mesure.
 
+### Story de type `défaut` : reproduire d'abord
+
+Une story `**Type** : défaut` (gabarit de `/cadrer-story`) ne se livre pas comme
+une fonctionnalité. Idée reprise du playbook *bug fix* de pstack.
+
+1. **Reproduis le constat avant d'écrire une ligne de correctif** : un test qui
+   rejoue les étapes du `Constat` et rougit sur le symptôme décrit. Sur le code
+   **non modifié**, `eval-run.mjs rouge US-XXX` le voit rougir et le fige ; garde
+   sa sortie rouge — elle va dans la PR. Un
+   défaut qui ne se reproduit pas ne se corrige pas : resserre les conditions ou
+   instrumente jusqu'à ce qu'il apparaisse, sinon passe la story `bloqué` avec ce
+   qui manque pour le reproduire.
+2. **Cherche le premier endroit où le système a dévié**, pas l'endroit où le
+   symptôme se voit. Un garde posé sur le symptôme n'est un correctif que si
+   l'état qu'il intercepte est légitime.
+3. **Le plus petit correctif que la preuve justifie.** Ce qu'une hypothèse
+   réfutée a motivé se retire avec elle — c'est le rollback de
+   `.claude/rules/exploration-policy.md`, et il vaut ici aussi.
+4. **Commite le test rouge avant le correctif**, en deux commits : la PR montre
+   alors le défaut, puis sa disparition.
+
 ### Quand un test reste rouge
 
 Un rouge qui devient vert à la première implémentation, c'est le cas nominal :
@@ -193,6 +214,11 @@ relancé sans rien changer. Ce n'est pas un essai, c'est une boucle.
   capture avant de juger. Les gates `npm run gates` ne remplacent pas cette
   étape : elles voient un pixel qui bouge, pas un écran qui ne ressemble pas à
   la maquette.
+- **Preuve dans l'app qui tourne**, si `.claude/skills/verifier-app/SKILL.md`
+  existe : lance l'app par ce skill, rejoue chaque critère observable de la
+  story comme un utilisateur, et garde la preuve (capture, sortie, ligne en
+  base) à l'endroit qu'il nomme. S'il n'existe pas et que l'app se lance déjà,
+  dis-le dans le rapport : `/creer-verification` le génère en une passe.
 
 ### Revue en fan-out (avant `/security-review`)
 
@@ -203,12 +229,28 @@ git diff main...HEAD > /tmp/us-XXX.diff
 ```
 
 puis le workflow `review-story` avec
-`{diffPath: "/tmp/us-XXX.diff", branch: "<branche>", story: "US-XXX", epic: "docs/backlog/<fichier d'epic>"}`.
+`{diffPath: "/tmp/us-XXX.diff", branch: "<branche>", story: "US-XXX", epic: "docs/backlog/<fichier d'epic>", prouver: true}`.
 Quatre nœuds **en lecture seule** lisent le même diff sans se lire entre eux —
 `reviewer` (conventions), `spec` (chaque critère de la story tenu par un test,
 rien de non demandé), `security-scanner` (vulns), `domain-expert` (invariants
 métier) — et leurs findings sont dédupliqués en code. `spec` est ce qui empêche
 de cocher soi-même ses propres critères.
+
+**`prouver: true` fait exécuter chaque `high`.** L'agent `finding-verifier`,
+sur un autre modèle que les relecteurs, écrit une reproduction sous
+`.socle/preuves/` et la lance. Un finding lu dans un diff reste une affirmation
+tant que rien ne l'a fait tourner :
+
+| Verdict | Effet sur le gate |
+|---|---|
+| `prouve` | reste `high` ; **sa reproduction devient le test de non-régression** du correctif |
+| `refute` | rétrogradé en `medium`, avec la commande qui le réfute — à lire, et à citer dans la PR. Sa case de la grille passe à `DOUTE` : le verdict sera `HUMAIN` |
+| `non_concluant`, ou vérificateur muet | reste `high` : échec fermé |
+
+Le vérificateur a un shell. **Sur un diff que ni toi ni un agent du projet
+n'avez écrit, n'ajoute pas `prouver`** : la revue reste alors en lecture seule
+de bout en bout. Après la revue, `git status` ne doit montrer aucun fichier
+modifié par elle.
 
 **Diff d'interface, module `frontend-web` présent** (`e2e/routes.json` existe, et
 le diff touche du HTML, du CSS, un composant ou un template) : ajoute
@@ -221,7 +263,9 @@ finding se corrige, puis on relit le correctif.
 
 1. **Tour 1.** Corrige chaque finding `high` et `medium` — un commit séparé par
    correctif (`.claude/rules/git-operations.md`) —, puis relance la suite de
-   tests avec `eval-run.mjs attempt`.
+   tests avec `eval-run.mjs attempt`. Un `high` prouvé se corrige en TDD à
+   partir de sa reproduction : elle entre dans la suite comme test, rougit,
+   puis verdit avec le correctif.
 2. **Tour 2.** Ré-exporte le diff et relance `review-story` dessus. Un correctif
    de revue est du code écrit vite : c'est celui qu'il faut relire.
 3. **La PR s'ouvre** sur un tour qui rend `approuve: true` — **zéro `high`** et
@@ -234,7 +278,7 @@ finding se corrige, puis on relit le correctif.
    ```
 
    Le workflow rend `verdict` et `grille` : une case par invariant du domaine,
-   plus `tests` et `secrets`. Il ne rend MERGE que si toutes les cases sont OK.
+   plus `tests` et `secrets`, et `high réfutés` s'il y en a. Il ne rend MERGE que si toutes les cases sont OK.
    **Une seule revue par commit** : le script refuse un second verdict sur le
    même HEAD, et relancer pour obtenir l'autre réponse est le contournement
    qu'il bloque.
@@ -319,7 +363,12 @@ rien.
   complète la ligne `DECISIONS.md` proposée : le coût du revirement ne se déduit
   d'aucun fichier, et une décision sans ce coût n'est pas relisible. Complète
   aussi la ligne `LEARNINGS.md` qu'elle propose : c'est elle que la story
-  suivante lira.
+  suivante lira. Si la leçon y est déjà, ajoute la source à sa ligne.
+
+  **Si la rétro signale une leçon revenue que rien ne tient**, encode-la en
+  garde — architecture, type, lint, hook ou test, selon `LEARNINGS.md` — dans
+  cette story si le garde touche son code, sinon cadre-la avec `/cadrer-story`.
+  Un finding de revue qui revient d'une story à l'autre suit la même règle.
 - Ajoute une ligne à `docs/backlog/JOURNAL.md` (crée le fichier au besoin) :
   `- [YYYY-MM-DD HH:MM] US-XXX <titre> — fait|bloqué(motif) — tests : <commande> → <résultat> — essais : <N> — suivante : US-YYY`
   (date réelle via la commande `date`, nombre d'essais donné par `retro`).
@@ -383,10 +432,19 @@ parole, car `.socle/` ne quitte pas le poste :
 
 ## Revue
 <dernier tour de `review-story` : `approuve: true`, les `low` restants,
-et ce que les tours précédents ont fait corriger>
+ce que les tours précédents ont fait corriger, et chaque `high` réfuté avec
+la commande et la sortie qui le réfutent>
 
 ## /security-review
 <findings et ce qu'ils ont changé — ou « domaine critique non touché »>
+
+## Reproduction
+<story `défaut` seulement : le test qui reproduit le constat et sa sortie
+ROUGE sur le code non modifié, puis sa sortie verte — sinon supprimer la section>
+
+## Preuve dans l'app
+<si `verifier-app` existe : ce qui a été rejoué et où est la preuve —
+sinon supprimer la section>
 
 ## Boucle visuelle
 <story avec `Référence visuelle` seulement : chemin de la capture finale,

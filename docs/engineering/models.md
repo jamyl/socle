@@ -9,6 +9,7 @@ personne ne s'en aperçoit avant la facture.
 | Où | Modèle | Pourquoi |
 |---|---|---|
 | Les trois agents de la revue (`reviewer`, `security-scanner`, `domain-expert`), et `ui-reviewer` | `claude-sonnet-5-5`, **l'ID complet** | Ils vérifient une **liste de règles explicites** sur un diff borné. La tâche est du contrôle, pas de la conception. L'ID complet, pas l'alias : celui qui relit ne doit pas tourner sur le modèle de celui qui écrit, et une surcharge `ANTHROPIC_DEFAULT_SONNET_MODEL` changerait l'alias sans prévenir. À mettre à jour quand une nouvelle version de Sonnet sort |
+| `finding-verifier`, la preuve de la revue | `claude-opus-5-5`, **l'ID complet** | Appelé **seulement** pour un `high`, un par finding. Il conçoit et lance une reproduction : c'est de la conception, pas du contrôle. Et il ne tourne pas sur le modèle des relecteurs dont il juge le finding — deux modèles différents ne ratent pas les mêmes choses. L'ID complet pour la même raison que les relecteurs : une surcharge `ANTHROPIC_DEFAULT_OPUS_MODEL` changerait l'alias `opus` sans prévenir |
 | Les agents de stack (`developer`, `dba`, ceux d'un module) | `sonnet` | Ils travaillent sous les règles de `stack.md` et le cycle TDD de `/deliver-story`, qui rattrapent ce qu'ils laissent passer |
 | Lectures isolées de `/dejavu` | `haiku` | 12 à 20 appels par run, chacun extrait quatre champs d'un seul résumé. C'est le plus gros poste d'un run et la tâche la plus simple |
 | `/security-review` | le modèle de la session | Le seul endroit où le jugement lourd est justifié. C'est aussi le seul gate que `deliver-story` impose sur le domaine critique |
@@ -23,6 +24,7 @@ dépôt déclare le sien.
 | Action | Appels d'agent |
 |---|---|
 | Une revue en fan-out | 4, un par nœud, sur chaque story |
+| Sa preuve (`prouver: true`) | **un appel Opus par `high`**, souvent zéro ; chacun lance la suite de tests au moins une fois |
 | Une recherche `/dejavu` | environ 18 à 26 : 1 catégorisation, 12 à 20 lectures isolées en `haiku`, 1 notation, 1 regroupement, jusqu'à 3 textes intégraux, 1 convergence |
 | `codesearch.py` seul | **zéro** — c'est un script Python, aucun modèle dans la boucle |
 | Verdict de merge (le « contrôleur ») | **zéro** de plus : calculé en code sur le dernier tour de revue |
@@ -98,3 +100,9 @@ Ce qu'il faut savoir avant de compter dessus :
 où la tâche est une extraction, c'est-à-dire les lectures isolées de `/dejavu`.
 `CLAUDE_CODE_SUBAGENT_MODEL` ne change rien ici : le `model:` déclaré par un agent
 passe avant cette variable.
+
+`finding-verifier` est en Opus **par construction**, et c'est le seul de la
+revue. Le descendre en Sonnet le ferait juger les findings avec le modèle qui
+les a émis, et lui ferait écrire de moins bonnes reproductions — or une
+reproduction ratée rend `non_concluant`, qui laisse le `high` bloquant. Le
+surcoût est borné par le nombre de `high`, pas par le nombre de stories.

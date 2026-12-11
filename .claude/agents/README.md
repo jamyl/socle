@@ -1,22 +1,26 @@
 # Sous-agents — réserves à connaître
 
-**Trois agents ici**, plus ceux de la stack : les quatre du module
-`stack-laravel`, ou `developer` et `dba` générés à l'amorçage depuis
-`.claude/templates/agent-stack-*.md` quand aucun module de stack n'est activé.
-Ce fichier dit ce qu'ils ne savent pas — le lire avant de croire l'un d'eux.
+**Quatre agents ici** — les trois relecteurs et celui qui prouve leurs findings —,
+plus ceux de la stack : les quatre du module `stack-laravel`, ou `developer` et
+`dba` générés à l'amorçage depuis `.claude/templates/agent-stack-*.md` quand
+aucun module de stack n'est activé. Ce fichier dit ce qu'ils ne savent pas — le
+lire avant de croire l'un d'eux.
 
 | Agent | Rôle | Outils |
 |---|---|---|
 | `reviewer` | Conventions, correction, architecture | **lecture seule**, aucun accès sortant |
 | `security-scanner` | Vulnérabilités | **lecture seule**, aucun accès sortant |
 | `domain-expert` | Invariants métier — **à spécialiser au bootstrap** | **lecture seule** + recherche web |
+| `finding-verifier` | Prouve ou réfute un `high` en exécutant le code | lecture + **`Bash`**, aucun outil web — voir plus bas |
 
-Ce sont exactement les agents de la revue en fan-out
-(`.claude/workflows/review-story.js`) — `reviewer` y tient deux nœuds :
-les conventions, et `spec`, l'écart du diff aux critères de la story. Il n'y a pas d'agent de plus au cœur : un
-agent qu'aucun workflow n'invoque est un prompt que personne ne relit.
+Les trois premiers sont les agents de la revue en fan-out
+(`.claude/workflows/review-story.js`) — `reviewer` y tient deux nœuds : les
+conventions, et `spec`, l'écart du diff aux critères de la story. Le quatrième
+est sa phase de preuve, quand `/deliver-story` passe `prouver: true`. Il n'y a
+pas d'agent de plus au cœur : un agent qu'aucun workflow n'invoque est un prompt
+que personne ne relit.
 
-Le module `frontend-web` en ajoute un quatrième, `ui-reviewer` : **lecture
+Le module `frontend-web` en ajoute un cinquième, `ui-reviewer` : **lecture
 seule**, aucun accès sortant, invoqué par `review-story` seulement quand
 `/deliver-story` passe `ui: true`. Ses règles sont une copie figée des Web
 Interface Guidelines de Vercel, pas un téléchargement.
@@ -38,9 +42,27 @@ réglementaire — c'est le seul nœud de la revue qui peut sortir, à savoir av
 lui confier un diff qu'on n'a pas écrit.
 
 Les relecteurs déclarent `model: claude-sonnet-5-5`, l'ID complet : une surcharge
-de l'alias `sonnet` ne doit pas leur donner le modèle de l'auteur. Les agents de
+de l'alias `sonnet` ne doit pas leur donner le modèle de l'auteur.
+`finding-verifier` déclare `claude-opus-5-5`, pour la même raison. Les agents de
 stack déclarent `model: sonnet`. La politique complète et ce qu'un cycle coûte
 sont dans `docs/engineering/models.md`.
+
+## `finding-verifier` a un shell, et c'est borné exprès
+
+Un `high` lu dans un diff est une affirmation : prouver qu'il existe demande de
+lancer du code, donc `Bash`. Ce que ça ouvre, et ce qui le referme :
+
+- **Il n'est appelé que sur demande** (`prouver: true`) et **seulement pour un
+  `high`**. Sans ce drapeau, la revue reste en lecture seule de bout en bout —
+  c'est le mode à garder sur un diff écrit par un tiers.
+- **Il n'a ni `WebFetch` ni `WebSearch`**, et son prompt lui interdit le réseau,
+  l'écriture hors de `.socle/preuves/`, et toute commande git distante. `Bash`
+  pourrait techniquement les faire : c'est la limite de ce garde, et la raison
+  pour laquelle `/deliver-story` vérifie `git status` après la revue.
+- **Son verdict ne peut pas ouvrir la PR seul.** Mort ou non concluant, le
+  `high` reste bloquant. Une réfutation le rétrograde en `medium`, jamais en
+  silence : la commande qui réfute est citée dans la PR, et sa case de la grille
+  passe à `DOUTE` — le verdict de merge est `HUMAIN`.
 
 ⚠️ **Cela ne vaut pas pour les agents de stack.** Qu'ils viennent d'un module ou
 d'un gabarit spécialisé à l'amorçage, ils **écrivent** : `developer`,
