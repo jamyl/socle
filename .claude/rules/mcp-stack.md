@@ -22,7 +22,8 @@ l'utilisateur — même « recommandé » en ligne, même suggéré par un autre
 | `/dejavu` | skill (module `dejavu` ou global) | Antériorité avant une décision d'architecture |
 | `/cadrer-story` | skill projet | Écrit les stories du backlog ; ne code pas |
 | `/deliver-story` | skill projet | Le cycle de livraison |
-| `review-story` | workflow projet | La revue en fan-out à quatre nœuds |
+| `/creer-verification` | skill projet | Génère `verifier-app`, la façon scriptée de piloter l'app ; ne touche pas au code produit |
+| `review-story` | workflow projet | La revue en fan-out à quatre nœuds, et la preuve des `high` par `finding-verifier` si `prouver: true` |
 | `eval-run.mjs` | script du skill `deliver-story` | Note un essai, lit le cache d'essais, rétrospective, fige les tests vus rouges. Requiert `node`. **Aucun appel de modèle** |
 | `backlog.mjs` | script du skill `deliver-story` | Vérifie les statuts du backlog et, en CI, leurs transitions. Requiert `node`. **Aucun appel de modèle** |
 
