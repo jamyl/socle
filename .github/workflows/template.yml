@@ -54,6 +54,11 @@ jobs:
           } > "$RUNNER_TEMP/w.mjs"
           node --check "$RUNNER_TEMP/w.mjs"
 
+      - name: Banc de tests du verdict de review-story
+        # Nœuds et vérificateur simulés : on teste le gate calculé en code,
+        # jamais la réponse d'un modèle.
+        run: node --test .claude/workflows/review-story.test.mjs
+
       - name: Banc de tests du scorer d'essais
         # Le chemin du fichier, pas celui du dossier : `node --test <dir>` le
         # résout comme un module et échoue (Node 22 comme Node 26).
