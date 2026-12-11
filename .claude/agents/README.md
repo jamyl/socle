@@ -55,10 +55,12 @@ lancer du code, donc `Bash`. Ce que ça ouvre, et ce qui le referme :
 - **Il n'est appelé que sur demande** (`prouver: true`) et **seulement pour un
   `high`**. Sans ce drapeau, la revue reste en lecture seule de bout en bout —
   c'est le mode à garder sur un diff écrit par un tiers.
-- **Il n'a ni `WebFetch` ni `WebSearch`**, et son prompt lui interdit le réseau,
-  l'écriture hors de `.socle/preuves/`, et toute commande git distante. `Bash`
-  pourrait techniquement les faire : c'est la limite de ce garde, et la raison
-  pour laquelle `/deliver-story` vérifie `git status` après la revue.
+- **Il n'a ni `WebFetch` ni `WebSearch`**, et `guard-bash.mjs` refuse, dans son
+  shell seulement, le réseau, le dépôt distant, l'installation de paquets, tout
+  `git` autre qu'une lecture et toute écriture hors de `.socle/preuves/`. Le
+  hook reconnaît l'agent par `agent_type`. Il refuse la **forme écrite** : un
+  script écrit sous `.socle/preuves/` puis lancé lui échappe. D'où la
+  comparaison de `git status` que `/deliver-story` fait avant et après la revue.
 - **Son verdict ne peut pas ouvrir la PR seul.** Mort ou non concluant, le
   `high` reste bloquant. Une réfutation le rétrograde en `medium`, jamais en
   silence : la commande qui réfute est citée dans la PR, et sa case de la grille
