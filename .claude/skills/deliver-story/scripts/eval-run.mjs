@@ -447,10 +447,31 @@ function preflight (racine, story) {
 
 // --- retro
 
+// Une leçon qui revient — plusieurs sources sur la même ligne — et que rien ne
+// tient est une consigne qui a déjà échoué une fois : la réécrire ne la fera pas
+// mieux tenir. On la signale à chaque clôture jusqu'à ce qu'un garde la porte.
+function recidives (racine) {
+  const chemin = path.join(racine, 'docs/backlog/LEARNINGS.md')
+  if (!fs.existsSync(chemin)) return
+  const lignes = fs.readFileSync(chemin, 'utf8').split('\n').filter((l) => /^- \[\d{4}-\d\d-\d\d\]/.test(l))
+  const nonTenues = lignes.filter((l) => {
+    const sources = (l.match(/— source : (.*?)(?= — tenu par :|$)/)?.[1] ?? '').split(',').filter((s) => s.trim())
+    const tenu = l.match(/— tenu par : (.+)$/)?.[1].trim() ?? 'rien'
+    return sources.length >= 2 && /^rien\b/i.test(tenu)
+  })
+  if (!nonTenues.length) return
+  process.stdout.write(
+    '\n⚠️ Leçons revenues que rien ne tient — à encoder dans cette story ou la suivante :\n' +
+    nonTenues.map((l) => `  · ${l.replace(/^- /, '')}\n`).join('') +
+    'Du plus solide au plus faible : architecture, type, lint ou CI, test. Prouve que\n' +
+    'le garde échoue sur l\'erreur passée, puis écris « tenu par : <le garde> » sur la ligne.\n')
+}
+
 function retro (racine, story) {
   const essais = lireEssais(racine, story)
   if (!essais.length) {
     process.stdout.write(`${story} : aucun essai consigné — rien à rétrospecter.\n`)
+    recidives(racine)
     return
   }
 
@@ -511,10 +532,12 @@ function retro (racine, story) {
       'vide : c\'est le propriétaire qui la remplit.\n' +
       '\n--- et la leçon, pour docs/backlog/LEARNINGS.md (lue avant chaque story) ---\n' +
       `- [<date>] <À COMPLÉTER : ce qu'il ne faut plus faire, vérifiable sur un diff> ` +
-      `— piste morte : ${ecartee} — source : retro ${story}\n`)
+      `— piste morte : ${ecartee} — source : retro ${story} — tenu par : rien\n` +
+      'Si cette leçon est déjà dans le fichier, ajoute la source à sa ligne au lieu d\'en écrire une autre.\n')
   } else {
     process.stdout.write('\nAucune impasse : rien à écrire dans DECISIONS.md.\n')
   }
+  recidives(racine)
 }
 
 // --- verdict : le dernier tour de review-story, attaché au commit qu'il a relu.

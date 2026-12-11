@@ -22,7 +22,33 @@ des livraisons (c'est `JOURNAL.md`).
 Une ligne par leçon, la plus récente en bas. La leçon est **à l'impératif** et
 **vérifiable sur un diff** : « ne pas X », « toujours Y avant Z ».
 
-`- [YYYY-MM-DD] <leçon> — source : <retro US-XXX | recette | revue PR #n>`
+`- [YYYY-MM-DD] <leçon> — source : <retro US-XXX | recette | revue PR #n> — tenu par : <rien | le garde>`
+
+**Une leçon qui revient ne s'écrit pas deux fois** : ajoute la nouvelle source à
+sa ligne, séparée par une virgule.
+
+## Une leçon qui revient devient un garde
+
+Une ligne de ce fichier est une consigne : rien n'échoue quand un agent l'ignore.
+Si l'erreur revient alors que la leçon était écrite, la consigne a déjà échoué
+une fois, et la réécrire ne la fera pas mieux tenir. Idée reprise de `/correct`
+(pstack, Lauren Tan).
+
+Dès qu'une ligne porte **deux sources** et `tenu par : rien`,
+`eval-run.mjs retro` la signale à chaque clôture de story. Encode-la alors au
+niveau le plus solide qui marche :
+
+| Niveau | Exemple | Pourquoi ce rang |
+|---|---|---|
+| 1. Architecture | une seule façon de faire, l'ancienne supprimée | l'erreur n'a plus d'endroit où se produire |
+| 2. Type | un état énuméré au lieu d'une chaîne libre | le code faux ne compile pas |
+| 3. Lint, hook ou CI | une règle dont le message nomme le bon fichier | le code faux est refusé avant la PR |
+| 4. Test | un test qui rougit sur l'erreur passée | le code faux est vu, si le test tourne |
+| 5. Texte | cette ligne | rien n'échoue — à garder pour les questions de jugement |
+
+Le garde se **voit échouer** sur l'erreur passée avant d'être cru : rejoue-la,
+constate le rouge, restaure. Puis remplace `rien` par le garde —
+`tenu par : test \`refuse_un_dossier_sans_type\``, `tenu par : hook guard-bash`.
 
 ## Péremption
 
