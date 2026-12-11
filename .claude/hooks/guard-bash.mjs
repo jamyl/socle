@@ -23,7 +23,9 @@
 //   7. aucun nom de `.socle/interdits.txt` dans un commit (message et diff
 //      ajouté) ni dans une PR : une liste locale, que git ignore ;
 //   8. aucune commande qui ne rend jamais la main (`gh run watch` sans run,
-//      `docker compose up` sans `-d`, `logs -f`, `tail -f`), sauf bornée.
+//      `docker compose up` sans `-d`, `logs -f`, `tail -f`), sauf bornée ;
+//   9. dans le shell de `finding-verifier` seulement : ni réseau, ni dépôt
+//      distant, ni installation, ni écriture hors de `.socle/preuves/`.
 //
 // Code 2 = refus : Claude Code annule la commande et montre stderr à l'agent.
 //
@@ -45,7 +47,7 @@ const brut = entree.tool_input?.command ?? ''
 // Le corps d'un heredoc non plus : c'est du texte (message de commit, corps de
 // PR), et il cite volontiers les commandes mêmes que ce hook refuse.
 const segments = brut
-  .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, 'H')
+  .replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, (_, q, fin, reste) => `H ${reste}`)
   .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, 'Q')
   .split(/&&|\|\||[;|\n]/)
   .map((s) => s.trim().split(/\s+/).filter(Boolean))
@@ -115,6 +117,46 @@ function sansFin (mots) {
   return null
 }
 
+// Le shell de `finding-verifier`, l'agent qui exécute un `high` de la revue.
+// Les hooks des réglages tournent aussi dans les sous-agents, et leur entrée
+// porte `agent_type` (code.claude.com/docs/en/hooks, « Hook locations »).
+// Ce garde refuse la FORME ÉCRITE : un script écrit sous `.socle/preuves/` puis
+// lancé lui échappe, et c'est le travail même du vérificateur. Les chemins
+// entre guillemets sont refusés : le garde ne lit pas ce qu'ils désignent.
+const RESEAU = new Set(['curl', 'wget', 'nc', 'ncat', 'ssh', 'scp', 'sftp', 'rsync', 'telnet', 'ftp', 'gh'])
+const GIT_LECTURE = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'grep', 'blame'])
+const ECRIT = new Set(['rm', 'rmdir', 'mv', 'touch', 'mkdir', 'chmod', 'chown', 'truncate', 'tee', 'ln', 'unlink'])
+
+function refusVerificateur (mots) {
+  const preuves = path.join(racine, '.socle/preuves')
+  const permis = (p) => ['/dev/null', '/dev/stdout', '/dev/stderr'].includes(p) ||
+    path.resolve(cwd, p) === preuves || path.resolve(cwd, p).startsWith(preuves + path.sep)
+  const reseau = mots.find((m) => RESEAU.has(m.split('/').pop()))
+  if (reseau) return `réseau ou dépôt distant (${reseau})`
+  if (/\b(npm|pnpm|yarn|bun|pip3?|composer|gem|apt(-get)?|brew|cargo)\s+(install|i|add|ci|require|update|upgrade)\b/.test(mots.join(' '))) {
+    return 'installation de paquet'
+  }
+  const g = mots.indexOf('git')
+  if (g >= 0) {
+    let j = g + 1
+    while (mots[j] === '-C' || mots[j] === '-c') j += 2
+    if (!GIT_LECTURE.has(mots[j])) return `git ${mots[j] ?? ''} : seule la lecture est permise (${[...GIT_LECTURE].join(', ')})`
+  }
+  for (let k = 0; k < mots.length; k++) {
+    const r = /^(?:\d*|&)>>?(.*)$/.exec(mots[k])
+    if (!r) continue
+    const cible = r[1] || mots[k + 1] || ''
+    if (!cible.startsWith('&') && !permis(cible)) return `écriture vers ${cible}`
+  }
+  const c = mots.findIndex((m) => !/^\w+=/.test(m))
+  const nom = (mots[c] ?? '').split('/').pop()
+  const args = mots.slice(c + 1).filter((a) => !a.startsWith('-'))
+  if (ECRIT.has(nom) && args.some((a) => !permis(a))) return `${nom} hors de .socle/preuves/`
+  if (nom === 'cp' && args.length && !permis(args[args.length - 1])) return 'cp vers un fichier hors de .socle/preuves/'
+  if (['sed', 'perl'].includes(nom) && mots.some((a) => a.startsWith('-i') || a === '--in-place')) return `${nom} -i`
+  return null
+}
+
 function cibleProtegee (mots) {
   const i = mots.findIndex((m) => /^(?:\S*\/)?(?:rm|mv|unlink)$/.test(m))
   if (i < 0 || !mots.slice(0, i).every((m) => LANCEURS.has(m) || m.startsWith('-'))) return null
@@ -154,6 +196,13 @@ function verifierPush (args) {
 }
 
 for (const mots of segments) {
+  if (entree.agent_type === 'finding-verifier') {
+    const v = refusVerificateur(mots)
+    if (v) {
+      refuser(`⛔ finding-verifier : ${v}.\n` +
+        '   Ta reproduction vit sous .socle/preuves/, sans réseau ni dépôt distant (.claude/agents/finding-verifier.md).')
+    }
+  }
   const fin = entree.tool_input?.run_in_background ? null : sansFin(mots)
   if (fin) refuser(`⛔ commande sans fin : ${fin}\n   Ou borne-la (\`timeout 60 …\`), ou lance-la en arrière-plan.`)
 

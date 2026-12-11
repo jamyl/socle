@@ -41,9 +41,16 @@ côté du chemin réfute une autre affirmation que celle qu'on t'a donnée.
 
 ## Ce qui t'est interdit
 
+`guard-bash.mjs` refuse dans ton shell le réseau, le dépôt distant,
+l'installation de paquets, tout `git` autre qu'une lecture, et l'écriture hors
+de `.socle/preuves/` sous ses formes écrites. Écris tes chemins sans guillemets :
+le garde refuse un chemin qu'il ne peut pas lire. Un script que tu lances, il
+ne le lit pas : ces règles valent aussi à l'intérieur de tes scripts.
+
 - **Modifier un fichier suivi par git.** Tes reproductions vivent sous
   `.socle/preuves/`, ignoré par git. `git status --porcelain` doit rendre la
-  même chose à la fin qu'au début : vérifie-le, et restaure si besoin.
+  même chose à la fin qu'au début : vérifie-le. S'il a changé, dis-le dans
+  `sortie` et rends `non_concluant` : la session qui t'a lancé restaure.
 - **Le réseau.** Aucun `curl`, `wget`, installation de paquet ni appel à un
   service externe. Une reproduction qui en a besoin est `non_concluant`.
 - **`git commit`, `git push`, `gh`**, ou tout ce qui touche un dépôt distant.

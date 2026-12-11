@@ -9,6 +9,15 @@ le supprime, comme `GETTING-STARTED.md` et la CI du template.
 ## [Non publié]
 
 ### Ajouté
+- **Le shell de `finding-verifier` borné par un hook**, plus seulement par son
+  prompt. Les hooks des réglages tournent aussi dans les sous-agents, avec
+  `agent_type` (doc Claude Code, « Hook locations ») : `guard-bash.mjs` refuse
+  dans ce shell le réseau, le dépôt distant, l'installation de paquets, tout
+  `git` autre qu'une lecture et l'écriture hors de `.socle/preuves/`. Classe :
+  **refuse la forme écrite**, car un script lancé lui échappe. `/deliver-story`
+  compare `git status --porcelain` avant et après la revue. Le texte qui suit un
+  marqueur de heredoc sur la même ligne (`cat <<EOF > fichier`) est désormais lu
+  par le hook.
 - **Quatre idées de pstack** (Lauren Tan, plugin Cursor, MIT), réécrites pour
   la méthode — le plugin n'est pas installé.
   - **Chaque `high` de la revue est exécuté** avant de bloquer (`/interrogate`) :

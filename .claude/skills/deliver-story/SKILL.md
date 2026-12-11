@@ -249,8 +249,17 @@ tant que rien ne l'a fait tourner :
 
 Le vérificateur a un shell. **Sur un diff que ni toi ni un agent du projet
 n'avez écrit, n'ajoute pas `prouver`** : la revue reste alors en lecture seule
-de bout en bout. Après la revue, `git status` ne doit montrer aucun fichier
-modifié par elle.
+de bout en bout. `guard-bash.mjs` borne ce shell sous ses formes écrites ; un
+script lancé lui échappe. La revue ne doit donc rien changer à l'arbre, et tu le
+vérifies :
+
+```bash
+git status --porcelain > /tmp/us-XXX.avant      # avant la revue
+git status --porcelain | diff /tmp/us-XXX.avant -   # après : aucune ligne
+```
+
+Une ligne de différence : arrête, restaure (`git restore` sur ces fichiers), et
+traite le `high` comme `non_concluant`.
 
 **Diff d'interface, module `frontend-web` présent** (`e2e/routes.json` existe, et
 le diff touche du HTML, du CSS, un composant ou un template) : ajoute

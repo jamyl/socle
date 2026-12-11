@@ -284,6 +284,37 @@ test('commande bornée, détachée ou en arrière-plan acceptée', () => {
   assert.equal(hook('guard-bash.mjs', dir, { tool_input: { command: 'docker compose up', run_in_background: true } }).code, 0)
 })
 
+// --- guard-bash : le shell de finding-verifier
+
+const verif = (dir, command) => hook('guard-bash.mjs', dir, { agent_type: 'finding-verifier', tool_input: { command } })
+
+test('finding-verifier : réseau, dépôt distant, installation et écriture hors de .socle/preuves/ refusés', () => {
+  const dir = depot('us-101-x')
+  for (const c of ['curl https://exemple.invalid', 'docker compose exec app curl x', 'wget x', 'gh pr view 1',
+    'git push', 'git fetch', 'git commit -m x', 'git restore .', 'npm install left-pad', 'docker compose exec app composer require x',
+    'echo x > src/a.js', 'echo x >> README.md', "cat <<'EOF' > src/b.js\nx\nEOF", 'tee src/x.js', 'cp a.js src/b.js',
+    'mv .socle/preuves/a.js src/a.js', 'touch src/nouveau.js', 'sed -i s/a/b/ src/a.js', 'rm src/a.js', 'echo x >"src/a.js"']) {
+    const r = verif(dir, c)
+    assert.equal(r.code, 2, c)
+    assert.match(r.err, /finding-verifier/, c)
+  }
+})
+
+test('finding-verifier : reproduction sous .socle/preuves/, tests et lecture git acceptés', () => {
+  const dir = depot('us-101-x')
+  for (const c of ['mkdir -p .socle/preuves', "cat > .socle/preuves/r.mjs <<'EOF'\nimport { x } from '../../src/x.mjs'\nEOF",
+    "cat <<'EOF' > .socle/preuves/r.sh\necho ok\nEOF", 'node .socle/preuves/r.mjs', 'node --test', 'npm test 2>&1',
+    'docker compose exec -T app php artisan test', 'git status --porcelain', 'git diff main...HEAD', 'git log -3',
+    'echo x > /dev/null', 'cp src/a.js .socle/preuves/', 'ls -la src']) {
+    assert.equal(verif(dir, c).code, 0, c)
+  }
+})
+
+test('hors de finding-verifier, ces commandes ne sont pas concernées', () => {
+  const dir = depot('us-101-x')
+  for (const c of ['curl https://exemple.invalid', 'echo x > src/a.js', 'git restore .']) assert.equal(bash(dir, c).code, 0, c)
+})
+
 // --- stop-gate
 
 const stop = (dir, entree = {}, env = { SOCLE_STOP_GATE: '1' }) => hook('stop-gate.mjs', dir, entree, env)
